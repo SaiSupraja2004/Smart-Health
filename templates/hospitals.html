@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="text-2xl font-bold text-green-700 mb-4 text-center">Find Nearby Hospitals</h2>
+
+<div class="flex gap-2 mb-4">
+  <input id="cityHosp" class="flex-1 p-3 border rounded-lg" placeholder="Enter city name">
+  <button id="hospBtn" class="bg-blue-500 text-white px-4 rounded-lg">Search</button>
+</div>
+
+<ul id="hospList" class="list-disc pl-5 text-gray-700"></ul>
+
+<!-- Map -->
+<div id="map" class="w-full h-96 mt-6 rounded-xl shadow-lg border"></div>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+/* List row card look like your screenshot */
+.hospital-list { list-style: none; padding-left: 0; margin: 0; }
+.hospital-row {
+  background: #f8fafc;        /* subtle off-white */
+  border-radius: 10px;
+  padding: 18px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 1px 0 rgba(15,23,42,0.03);
+  transition: background .12s, transform .06s;
+}
+.hospital-row + .hospital-row { margin-top: 12px; }
+
+.hospital-left { max-width: 88%; }
+.hospital-name {
+  font-weight: 700;
+  color: #1f2937;            /* dark gray similar to screenshot */
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+.hospital-coords {
+  color: #6b7280;            /* muted gray */
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+
+.hospital-right { text-align: right; min-width: 64px; }
+.hospital-open {
+  color: #2563eb;            /* blue link color */
+  text-decoration: none;
+  font-weight: 600;
+}
+.hospital-open:hover { text-decoration: underline; }
+
+.hospital-row:hover { background: #f1f5f9; transform: translateY(-1px); cursor: pointer; }
+</style>
+
+
+<!-- replace the old script block with this -->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // initialize map
+  const map = L.map("map").setView([20.5937, 78.9629], 5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+
+  // Create red div-icon (guaranteed to render)
+  const redDivIcon = L.divIcon({
+    html: '<div class="red-pin" aria-hidden="true"></div>',
+    className: '',
+    iconSize: [24, 24],
+    iconAnchor: [12, 24]
+  });
+
+  const fallbackOpts = {
+    radius: 7,
+    color: '#c0392b',
+    weight: 2,
+    fillColor: '#e74c3c',
+    fillOpacity: 0.95
+  };
+
+  let markers = [];
+
+  function addPin(lat, lon, popupHtml) {
+    try {
+      const marker = L.marker([lat, lon], { icon: redDivIcon }).addTo(map);
+      if (popupHtml) marker.bindPopup(popupHtml);
+      return marker;
+    } catch (e) {
+      console.warn("divIcon failed, falling back to circleMarker:", e);
+      const c = L.circleMarker([lat, lon], fallbackOpts).addTo(map);
+      if (popupHtml) c.bindPopup(popupHtml);
+      return c;
+    }
+  }
+
+  // Use axios so default Authorization header (from app.js) is included
+  const hospBtn = document.getElementById("hospBtn");
+  hospBtn.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+
+    const city = document.getElementById("cityHosp").value.trim();
+    const hospList = document.getElementById("hospList");
+    hospList.innerHTML = "";
+    if (!city) {
+      hospList.innerHTML = "<li class='text-red-600'>Please enter a city.</li>";
+      return;
+    }
+
+    hospList.innerHTML = "<li>Loading hospitals...</li>";
+    console.log("Searching hospitals for:", city);
+
+    try {
+      // ensure map layout
+      map.invalidateSize();
+
+      // use axios to keep Authorization header
+      const res = await axios.get(`/find-hospitals?city=${encodeURIComponent(city)}`, { headers: { 'Cache-Control': 'no-store' } });
+      const data = res.data;
+      console.log("API (axios) response:", data);
+
+      if (data.error) {
+        hospList.innerHTML = `<li class='text-red-600'>${data.error}</li>`;
+        return;
+      }
+
+      const hospitals = data.results || [];
+      if (hospitals.length === 0) {
+        hospList.innerHTML = "<li>No hospitals found.</li>";
+        return;
+      }
+
+      // clear old markers & list
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+      hospList.innerHTML = "";
+
+      const bounds = [];
+
+      hospitals.forEach((h, i) => {
+        // normalize possible coordinate fields
+        const latRaw = h.lat ?? h.latitude ?? (h.location && h.location.lat) ?? h.lat;
+        const lonRaw = h.lon ?? h.longitude ?? (h.location && h.location.lon) ?? h.lng;
+        const lat = parseFloat(latRaw);
+        const lon = parseFloat(lonRaw);
+        const name = h.name || h.title || `Hospital ${i+1}`;
+
+        if (isNaN(lat) || isNaN(lon)) {
+          console.warn("Invalid coords for item", i, h);
+          return;
+        }
+
+        // create list row
+        const li = document.createElement("li");
+        li.className = "hospital-row";
+
+        // LEFT: name + coords
+        const left = document.createElement("div");
+        left.className = "hospital-left";
+
+        const nameDiv = document.createElement("div");
+        nameDiv.className = "hospital-name";
+        nameDiv.textContent = name;
+
+        const coordsDiv = document.createElement("div");
+        coordsDiv.className = "hospital-coords";
+        coordsDiv.textContent = `${lat}, ${lon}`;
+
+        left.appendChild(nameDiv);
+        left.appendChild(coordsDiv);
+
+        // RIGHT: Open link
+        const right = document.createElement("div");
+        right.className = "hospital-right";
+        const openA = document.createElement("a");
+        openA.className = "hospital-open";
+        openA.href = `https://www.google.com/maps?q=${lat},${lon}`;
+        openA.target = "_blank";
+        openA.rel = "noopener";
+        openA.textContent = "Open";
+        right.appendChild(openA);
+
+        // assemble and append
+        li.appendChild(left);
+        li.appendChild(right);
+        hospList.appendChild(li);
+
+        // clicking row pans map to this hospital (but ignore clicks on the 'Open' link)
+        li.addEventListener("click", (ev) => {
+          if (ev.target && ev.target.tagName === "A") return;
+          if (markers[i] && markers[i].getLatLng) {
+            try {
+              map.setView(markers[i].getLatLng(), 15, { animate: true });
+              if (markers[i].openPopup) markers[i].openPopup();
+            } catch (e) {
+              console.warn("Could not pan/open popup:", e);
+            }
+          }
+        });
+
+        const popup = `<b>${name}</b><br><a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank" rel="noopener">Open in Google Maps</a>`;
+        const layer = addPin(lat, lon, popup);
+        markers.push(layer);
+        bounds.push([lat, lon]);
+      });
+
+      if (bounds.length > 0) {
+        const b = L.latLngBounds(bounds);
+        map.fitBounds(b, { padding: [40, 40] });
+        setTimeout(() => map.invalidateSize(), 200);
+      }
+
+      console.log("Markers added:", markers.length);
+    } catch (err) {
+      console.error("Fetch/placement (axios) error:", err);
+      hospList.innerHTML = "<li class='text-red-600'>Failed to load hospital data.</li>";
+    }
+  });
+});
+</script>
+
+{% endblock %}

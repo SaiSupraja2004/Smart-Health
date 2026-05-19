@@ -1,0 +1,18 @@
+/* style.css - small UI niceties */
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+
+.animate-slideDown {
+  animation: slideDown 300ms ease both;
+}
+@keyframes slideDown {
+  from { transform: translateY(-10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* ensure small inputs & cards look consistent */
+input, textarea, select { outline: none; }
+
+/* small responsive container tweak */
+@media (min-width: 1024px) {
+  .max-w-5xl { max-width: 80rem; }
+}

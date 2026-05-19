@@ -1,0 +1,120 @@
+<!-- templates/base.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SymptoCare</title>
+
+  <!-- Tailwind (CDN) -->
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+
+  <!-- global styles -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+  <!-- axios -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-gradient-to-b from-gray-50 to-gray-100 min-h-screen flex flex-col">
+
+  <!-- NAVBAR -->
+  <header class="bg-white shadow">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6">
+      <div class="flex justify-between items-center py-4">
+        <a href="/" class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-green-600 text-white flex items-center justify-center font-bold shadow">SC</div>
+          <div>
+            <div class="text-lg font-semibold text-gray-800">SymptoCare</div>
+            <div class="text-xs text-gray-500">Smart symptom-based disease predictor</div>
+          </div>
+        </a>
+
+        <nav class="flex items-center gap-3">
+          <a href="/" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded">Home</a>
+          <a href="/predict" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded">Predict</a>
+          <a href="/hospitals" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded">Hospitals</a>
+          <a href="/shops" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded">Shops</a>
+          <a href="/precautions" class="text-gray-600 hover:text-gray-900 px-3 py-2 rounded">Precautions</a>
+
+          <!-- auth area -->
+          <div id="navAuth" class="flex items-center gap-2"></div>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENT -->
+  <main class="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-8">
+    <div id="flash" class="hidden fixed top-6 right-6 z-50"></div>
+
+    <!-- Single content block (child templates should override this) -->
+    <div class="bg-white rounded-2xl shadow p-6">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 text-sm text-gray-500 text-center">
+      © {{ current_year }} SymptoCare — built with care
+    </div>
+  </footer>
+
+  <!-- App scripts -->
+  <script>
+    // small helper to render auth links in navbar
+    (function () {
+      const navAuth = document.getElementById('navAuth');
+      const token = localStorage.getItem('userToken');
+      if (!navAuth) return;
+
+      function makeBtn(text, href, classes='') {
+        const a = document.createElement('a');
+        a.href = href;
+        a.innerText = text;
+        a.className = 'text-sm font-medium px-3 py-1 rounded ' + classes;
+        return a;
+      }
+
+      if (token) {
+        const logout = document.createElement('button');
+        logout.innerText = 'Logout';
+        logout.className = 'bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600';
+        logout.onclick = () => {
+          localStorage.removeItem('userToken');
+          location.reload();
+        };
+        navAuth.appendChild(makeBtn('My Account', '/'));
+        navAuth.appendChild(logout);
+        axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      } else {
+        navAuth.appendChild(makeBtn('Login', '/login', 'text-green-600 hover:text-green-800'));
+        navAuth.appendChild(makeBtn('Register', '/register', 'bg-green-600 text-white hover:bg-green-700'));
+      }
+    })();
+
+    // tiny "toast" flash
+    function flash(msg, type='info', timeout=3000) {
+      const container = document.getElementById('flash');
+      const el = document.createElement('div');
+      el.className = 'mb-2 px-4 py-2 rounded shadow-sm text-white animate-slideDown';
+      el.style.minWidth = '220px';
+      el.innerText = msg;
+      if (type === 'error') el.style.background = '#ef4444';
+      else if (type === 'success') el.style.background = '#10b981';
+      else el.style.background = '#1f2937';
+
+      container.appendChild(el);
+      container.classList.remove('hidden');
+      setTimeout(() => {
+        el.remove();
+      }, timeout);
+    }
+
+    window.flash = flash;
+  </script>
+
+  <!-- load main client logic -->
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

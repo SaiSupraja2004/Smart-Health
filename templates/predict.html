@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="text-2xl font-bold text-green-700 mb-4 text-center">Disease Prediction</h2>
+
+<div class="max-w-3xl mx-auto">
+  <div class="bg-white p-6 rounded-lg shadow-sm">
+    <label class="block text-sm text-gray-600 mb-2">Enter symptoms (comma separated)</label>
+    <div class="flex gap-2">
+      <input id="symptoms" class="flex-1 px-4 py-2 border rounded-md" placeholder="fever, cough, headache">
+      <button id="voiceInput" class="px-4 py-2 rounded-md bg-green-600 text-white">🎤 Speak</button>
+      <button id="predictBtn" class="px-4 py-2 rounded-md bg-blue-600 text-white">Predict</button>
+    </div>
+
+    <div id="predictionResult" class="mt-4 p-4 rounded bg-gray-50 text-gray-700 min-h-[80px]">
+      <!-- prediction result will be shown here -->
+      <div class="text-sm text-gray-500">Result will appear here after prediction.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

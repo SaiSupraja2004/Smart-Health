@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<!-- HERO -->
+<section class="text-center py-8">
+  <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 mb-2">SymptoCare</h1>
+  <p class="text-gray-600 max-w-2xl mx-auto">
+    A clean, fast demo that predicts likely diseases from symptoms and helps you locate nearby hospitals and medical shops.
+    Built for clarity — practical, safe, and easy to use.
+  </p>
+
+  <div class="mt-6 flex items-center justify-center gap-4">
+    <a href="/predict" class="px-6 py-3 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700">Try Disease Predictor</a>
+    <a href="/hospitals" class="px-6 py-3 bg-green-600 text-white rounded-lg shadow hover:bg-green-700">Find Hospitals</a>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+  <!-- Prediction Card -->
+  <article class="bg-white p-6 rounded-lg shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold">AI</div>
+      <div>
+        <h3 class="text-lg font-semibold">AI Disease Prediction</h3>
+        <p class="text-sm text-gray-600">Enter simple symptoms (comma separated) and get a quick probability-based suggestion from the trained model. Designed as an educational demo — not a medical diagnosis.</p>
+      </div>
+    </div>
+
+    <ul class="mt-4 text-sm text-gray-700 space-y-2">
+      <li>• Uses a trained model to map symptoms → likely conditions.</li>
+      <li>• Normalizes inputs and supports voice input on the prediction page.</li>
+      <li>• Results can be read aloud automatically for accessibility.</li>
+    </ul>
+
+    <div class="mt-4">
+      <a href="/predict" class="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Open Predictor</a>
+    </div>
+  </article>
+
+  <!-- Hospitals Card -->
+  <article class="bg-white p-6 rounded-lg shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-lg bg-green-600 text-white flex items-center justify-center font-bold">🏥</div>
+      <div>
+        <h3 class="text-lg font-semibold">Nearby Hospitals</h3>
+        <p class="text-sm text-gray-600">Find hospitals near any city using OpenStreetMap data. Each result links directly to Google Maps for quick navigation.</p>
+      </div>
+    </div>
+
+    <ul class="mt-4 text-sm text-gray-700 space-y-2">
+      <li>• Uses Nominatim + Overpass APIs for reliable POI data.</li>
+      <li>• Map view and list view on the hospitals page for easy scanning.</li>
+      <li>• Click to open exact coordinates on Google Maps.</li>
+    </ul>
+
+    <div class="mt-4">
+      <a href="/hospitals" class="inline-block px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">Find Hospitals</a>
+    </div>
+  </article>
+
+  <!-- Medical Shops Card -->
+  <article class="bg-white p-6 rounded-lg shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold">💊</div>
+      <div>
+        <h3 class="text-lg font-semibold">Medical Shops & Pharmacies</h3>
+        <p class="text-sm text-gray-600">Locate nearby pharmacies quickly. Helpful for finding medicine and checking opening locations before you go.</p>
+      </div>
+    </div>
+
+    <ul class="mt-4 text-sm text-gray-700 space-y-2">
+      <li>• Fast search by city name.</li>
+      <li>• Map markers and direct links for navigation.</li>
+      <li>• Great for emergency planning and quick lookups.</li>
+    </ul>
+
+    <div class="mt-4">
+      <a href="/shops" class="inline-block px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700">Find Shops</a>
+    </div>
+  </article>
+</section>
+
+<!-- WHY THIS APP -->
+<section class="mt-10 bg-gradient-to-r from-gray-50 to-white p-6 rounded-lg">
+  <div class="max-w-3xl mx-auto text-center">
+    <h4 class="text-xl font-semibold mb-2">Why SymptoCare?</h4>
+    <p class="text-gray-600">
+      Built as a demonstration of how lightweight ML and public map APIs can be combined to create useful health tooling.
+      It’s fast, privacy-friendly, and designed for education — always consult a healthcare professional for medical advice.
+    </p>
+
+    <div class="mt-6 flex items-center justify-center gap-3">
+      <a href="/precautions" class="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">View Precautions</a>
+      <a href="/predict" class="px-4 py-2 border border-gray-300 rounded">Try a Prediction</a>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

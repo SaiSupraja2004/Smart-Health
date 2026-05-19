@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2 class="text-2xl font-bold text-green-700 mb-4 text-center">Find Nearby Medical Shops</h2>
+
+<div class="flex gap-2 mb-4">
+  <input id="cityShop" class="flex-1 p-3 border rounded-lg" placeholder="Enter city name">
+  <button id="shopBtn" class="bg-blue-500 text-white px-4 rounded-lg">Search</button>
+</div>
+
+<ul id="shopList" class="list-disc pl-5 text-gray-700"></ul>
+
+<!-- Map -->
+<div id="shopMap" class="w-full h-96 mt-6 rounded-xl shadow-lg border"></div>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+/* Reuse the same card-list styling used for hospitals */
+.shop-list { list-style: none; padding-left: 0; margin: 0; }
+.shop-row {
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 18px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 1px 0 rgba(15,23,42,0.03);
+  transition: background .12s, transform .06s;
+}
+.shop-row + .shop-row { margin-top: 12px; }
+
+.shop-left { max-width: 88%; }
+.shop-name {
+  font-weight: 700;
+  color: #1f2937;
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+.shop-coords {
+  color: #6b7280;
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+
+.shop-right { text-align: right; min-width: 64px; }
+.shop-open {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 600;
+}
+.shop-open:hover { text-decoration: underline; }
+
+.shop-row:hover { background: #f1f5f9; transform: translateY(-1px); cursor: pointer; }
+
+/* ensure leaflet marker pane visible above tiles */
+.leaflet-marker-pane { z-index: 700 !important; }
+</style>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // initialize map for shops (keeps same marker behavior as hospitals page)
+  const map = L.map("shopMap").setView([20.5937, 78.9629], 5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+  map.invalidateSize();
+
+  // Create a simple div-icon (if you already have a red icon elsewhere, this mirrors previous approach)
+  const redDivIcon = L.divIcon({
+    html: '<div style="width:18px;height:18px;border-radius:50%;background:#e74c3c;border:2px solid #b03a2b;box-shadow:0 1px 2px rgba(0,0,0,0.3)"></div>',
+    className: '',
+    iconSize: [18, 18],
+    iconAnchor: [9, 18]
+  });
+
+  const fallbackOpts = {
+    radius: 7,
+    color: '#c0392b',
+    weight: 2,
+    fillColor: '#e74c3c',
+    fillOpacity: 0.95
+  };
+
+  let markers = [];
+
+  function addPin(lat, lon, popupHtml) {
+    try {
+      const marker = L.marker([lat, lon], { icon: redDivIcon }).addTo(map);
+      if (popupHtml) marker.bindPopup(popupHtml);
+      return marker;
+    } catch (e) {
+      console.warn("divIcon failed, falling back to circleMarker:", e);
+      const c = L.circleMarker([lat, lon], fallbackOpts).addTo(map);
+      if (popupHtml) c.bindPopup(popupHtml);
+      return c;
+    }
+  }
+
+  // Main search handler for shops (uses axios so Authorization header is included)
+  document.getElementById("shopBtn").addEventListener("click", async (ev) => {
+    ev.preventDefault();
+
+    const city = (document.getElementById("cityShop").value || "").trim();
+    const shopList = document.getElementById("shopList");
+    shopList.innerHTML = "";
+
+    if (!city) {
+      shopList.innerHTML = "<li class='text-red-600 p-3'>Please enter a city.</li>";
+      return;
+    }
+
+    shopList.innerHTML = "<li class='p-3 text-gray-600'>Searching medical shops...</li>";
+    console.log("Searching medical shops for:", city);
+
+    try {
+      map.invalidateSize();
+
+      // axios call (keeps token header set by static/app.js)
+      const res = await axios.get(`/find-medicalshops?city=${encodeURIComponent(city)}`, { headers: { 'Cache-Control': 'no-store' }});
+      const data = res.data;
+      console.log("API (axios) response (shops):", data);
+
+      if (data.error) {
+        shopList.innerHTML = `<li class='text-red-600 p-3'>${data.error}</li>`;
+        return;
+      }
+
+      const shops = data.results || [];
+      if (shops.length === 0) {
+        shopList.innerHTML = "<li class='p-3 text-gray-600'>No medical shops found.</li>";
+        return;
+      }
+
+      // clear previous markers and list
+      markers.forEach(m => { try { map.removeLayer(m); } catch(e){}; });
+      markers = [];
+      shopList.innerHTML = "";
+
+      const bounds = [];
+
+      shops.forEach((s, i) => {
+        // normalize possible fields
+        const latRaw = s.lat ?? s.latitude ?? (s.location && s.location.lat) ?? s.lat;
+        const lonRaw = s.lon ?? s.longitude ?? (s.location && s.location.lon) ?? s.lng;
+        const lat = parseFloat(latRaw);
+        const lon = parseFloat(lonRaw);
+        const name = s.name || s.title || `Shop ${i+1}`;
+
+        if (isNaN(lat) || isNaN(lon)) {
+          console.warn("Invalid coords for shop item", i, s);
+          return;
+        }
+
+        // build list row (card-like)
+        const li = document.createElement("li");
+        li.className = "shop-row";
+
+        const left = document.createElement("div");
+        left.className = "shop-left";
+
+        const nameDiv = document.createElement("div");
+        nameDiv.className = "shop-name";
+        nameDiv.textContent = name;
+
+        const coordsDiv = document.createElement("div");
+        coordsDiv.className = "shop-coords";
+        coordsDiv.textContent = `${lat}, ${lon}`;
+
+        left.appendChild(nameDiv);
+        left.appendChild(coordsDiv);
+
+        const right = document.createElement("div");
+        right.className = "shop-right";
+        const openA = document.createElement("a");
+        openA.className = "shop-open";
+        openA.href = `https://www.google.com/maps?q=${lat},${lon}`;
+        openA.target = "_blank";
+        openA.rel = "noopener";
+        openA.textContent = "Open";
+        right.appendChild(openA);
+
+        li.appendChild(left);
+        li.appendChild(right);
+        shopList.appendChild(li);
+
+        // clicking row pans map and opens popup (ignores clicks on Open link)
+        li.addEventListener("click", (ev) => {
+          if (ev.target && ev.target.tagName === "A") return;
+          const entry = markers[i];
+          if (entry && entry.getLatLng) {
+            try {
+              map.setView(entry.getLatLng(), 15, { animate: true });
+              if (entry.openPopup) entry.openPopup();
+            } catch (e) { console.warn("Could not pan/open popup:", e); }
+          }
+        });
+
+        const popup = `<b>${name}</b><br><a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank" rel="noopener">Open in Google Maps</a>`;
+        const layer = addPin(lat, lon, popup);
+        markers.push(layer);
+        bounds.push([lat, lon]);
+      });
+
+      if (bounds.length > 0) {
+        const b = L.latLngBounds(bounds);
+        map.fitBounds(b, { padding: [40, 40] });
+        setTimeout(() => map.invalidateSize(), 200);
+      }
+
+      console.log("Shop markers added:", markers.length);
+    } catch (err) {
+      console.error("Search/placement (axios) error (shops):", err);
+      shopList.innerHTML = "<li class='text-red-600 p-3'>Failed to load medical shops.</li>";
+    }
+  });
+});
+</script>
+{% endblock %}
